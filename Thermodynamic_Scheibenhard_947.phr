@@ -1,0 +1,91 @@
+DATABASE llnl.dat 
+# Co2 and geothermalWater equillibrium
+SOLUTION 1
+	temperature 70 #celcius
+	pressure 92 #Nearly 21 Mpa at 800m depth
+	units mg/L 
+	pH 6.06
+	Pe -2.04 # Converted from Eh = -136 mV
+	Ca 6500
+	Mg 1180
+	Na 48000
+	K 504
+	S(6) 154.21 # as SO4(-2) 
+	Alkalinity 299 # as HCO3(-1)
+	Cl 87500
+	Mn 0.206
+	Li 39.7
+	Sr 36
+	N(5) 59.64 # as NH4
+	Fe 50.3
+	Br 500  
+	Si 9.87 # as SiO2 
+	B 3.8 # as HBO2
+	F 0.7
+	Ag 0.0001
+	Al 0.0005
+	As 0.0005
+	Ba 0.145
+	Be 0.0001
+	Cd 0.0001
+	Co 0.0005
+	Cr 0.001
+	Cs 0.0789
+	Cu 0.001
+	Ni 0.001
+	Pb 0.0005
+	Rb 0.0789
+	Th 0.00000023
+	U 0.000001
+	Zn 0.005
+
+GAS_PHASE 1
+	
+	pressure 92
+	temperature 70
+	CO2(g) 3.7904
+	N2(g) 0.3496
+	CH4(g) 78.7520
+	He(g) 0.0092
+	H2(g) 0.3864
+	O2(g) 0.0276
+		 
+ 
+save solution 1
+save gas_phase 1
+save solution 2
+save gas_phase 2
+
+END
+
+#USE solution 1
+#USE gas_phase 1
+USE solution 2
+USE gas_phase 2
+	-fixed_volume
+	volume 1.0
+
+REACTION_TEMPERATURE 1
+	70 20 in 10 steps      # Cool from 120°C to 50°C
+
+REACTION_PRESSURE 1
+	92 1 in 10 steps       # Depressurize from 210 to 1 atm
+
+
+INCREMENTAL_REACTIONS false
+
+SELECTED_OUTPUT 1
+	-file Scheibenhard_947_Combined_Simulation_Reservoir_DecreasingPT.csv
+	-reset false
+	-step
+	-temperature
+	-pH
+	-pe
+	-alkalinity
+	-ionic_strength
+	-totals Na Mg Ca Cl S(6) Li K Sr N(5) Fe Mn F Br Si B Ag Al As Ba Be Cd Co Cr Cs Cu Ni Pb Th U Zn
+	-molalities CO2 HCO3- CO3-2 H2S HS- SO4-2 Fe+2 Fe+3
+	-saturation_indices Calcite Barite Anhydrite Pyrite Chalcedony Quartz Galena Aragonite Dolomite Gypsum K-feldspar Albite Kaolinite Illite Hematite Magnesite Magnetite Muscovite Siderite Stilbite Chalcopyrite
+	-gases CO2(g) CH4(g) N2(g) H2(g)
+
+END

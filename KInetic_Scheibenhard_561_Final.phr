@@ -1,0 +1,563 @@
+DATABASE PHREEQC_ThermoddemV1.10_15Dec2020.dat
+SOLUTION 1
+Units mg/L
+temperature 45 #celcius
+pressure 48,4 #Nearly 21 Mpa at 800m depth
+	pH 6.85
+	Pe -1.45 # Converted from Eh = -90 mV
+	Ca 2330
+	Mg 1450
+	Na 31100
+	K 209
+	S(6) 59.42 # as SO4(-2) = 178 
+	Alkalinity 295.9 # as HCO3(-1)
+	Cl 55100
+	Mn 0.614
+	Li 17.6
+	Sr 214
+	N(-3) 46.28 # as NH4 = 59.6
+	Fe 4.36
+	Br 356  
+	Si 7.39 # as SiO2 = 20.54
+	B 23.58 # as HBO2 = 95.6
+	F 0.5
+	Ag 0.00039
+	Al 0.0094
+	As 0.00089
+	Ba 70.0
+	Be 0.0001
+	Cd 0.0001
+	Co 0.00158
+	Cr 0.001
+	Cs 0.175
+	Cu 0.001
+	Ni 0.00112
+	Pb 0.0005
+	Rb 0.175
+	Th 0.0005
+	U 0.0001
+	Zn 0.005
+	
+GAS_PHASE 1
+-Pressure 48.4
+-Fixed_Pressure
+-Temperature 45
+-Volume 1.03
+	CO2(g) 0.484
+	N2(g) 3.6
+	CH4(g) 38.09
+	He(g) 0.0024
+	H2(g) 0.0024
+	O2(g) 0.9341
+
+save solution 1
+save gas_phase 1
+save solution 2
+save gas_phase 2
+
+END
+
+
+RATES
+
+Albite(low)
+-start
+  1   REM *** ALBITE NaAlSi3O8 — Palandri & Kharaka 2004 ***
+  2   REM parm(1) = surface area (m2/kgw)
+  3   REM parm(2) = correction factor
+  10  REM --- Acid mechanism parameters ---
+  11  a1 = 6.918E-11
+  12  E1 = 65000
+  13  n1 = 0.457
+  20  REM --- Neutral mechanism parameters ---
+  21  a2 = 2.754E-13
+  22  E2 = 69800
+  30  REM --- Alkaline mechanism parameters ---
+  31  a3 = 2.512E-16
+  32  E3 = 71000
+  33  n3 = -0.572
+  40  REM --- Saturation check and guard conditions ---
+  50  SR_mineral = SR("Albite(low)")
+  60  IF M < 0 THEN GOTO 200
+  70  IF M = 0 AND SR_mineral < 1 THEN GOTO 200
+  80  REM --- Surface area: shrinking particle model ---
+  90  SA = PARM(1)
+  100 IF M0 > 0 THEN SA = PARM(1)*(M/M0)^0.67
+  110 IF SA <= 0 THEN SA = 1
+  120 REM --- Gas constant ---
+  130 R = 8.31451
+  140 REM --- OH- activity ---
+  150 a_OH = ACT("OH-")
+  160 IF a_OH <= 0 THEN a_OH = 1E-30
+  170 REM --- Three mechanism rate expressions ---
+  171 Rate1 = a1*EXP(-E1/R/TK)*ACT("H+")^n1
+  172 Rate2 = a2*EXP(-E2/R/TK)
+  173 Rate3 = a3*EXP(-E3/R/TK)*ACT("OH-")^n3
+  180 REM --- Total rate with TST affinity term ---
+  181 Rate = (Rate2)*(1 - SR_mineral)*SA*PARM(2)
+  185 moles = Rate*TIME
+  200 SAVE moles
+-end
+
+Calcite
+
+# from Marty et al 2015, after Palandri and Kharaka 2004
+# pre-exponent coefficient A is calculated from logk using equation A=k/exp(-Ea/RT)
+# experimental condition range T=10-100C, pH not specified
+
+-start
+1 rem unit should be mol,kgw-1 and second-1
+2 rem parm(1) is surface area in the unit of m2/kgw
+3 rem calculation of surface area can be found in the note 
+4 rem M is current moles of minerals. M0 is the initial moles of minerals
+5 rem parm(2) is a correction factor
+10 rem acid solution parameters
+11 a1=0
+12 E1=0
+13 n1=0
+20 rem neutral solution parameters
+21 a2=6.59E+04
+22 E2=66000
+30 rem co2 solution parameters
+31 a3=1.04E+09	
+32 E3=67000
+33 n2=1.6
+36 rem rate=0 if no minerals and undersaturated
+40 SR_mineral=SR("calcite")
+41 if (M<0) then goto 200
+42 if (M=0 and SR_mineral<1) then goto 200
+43 if (M0<=0) then SA=PARM(1) else SA=PARM(1)*(M/M0)^0.67
+50 if (SA<=0) then SA=1
+60 R=8.31451
+75 Rate1=a1*EXP(-E1/R/TK)*ACT("H+")^n1  # acid rate expression
+80 Rate2=a2*EXP(-E2/R/TK)               # neutral rate expression
+85 Rate3=a3*EXP(-E3/R/TK)*ACT("HCO3-")^n2    # base rate expression
+90 Rate=(Rate2)*(1-SR_mineral)*SA*parm(2)
+100 moles= rate*Time
+200 save moles
+-end
+
+################
+# chalcopyrite (Kimball et al. 2010)
+################
+Chalcopyrite(alpha)
+# experimental condition range T=4-100C, pH=0-5, log C(Fe+++)=-5-0
+-start
+1 rem assuming Fe(III)>1e-4M is the switch point for Fe-promoted mechanism
+10 R=8.31451
+20 if TOT("Fe(3)")<=1e-4 then J=(10^-1.52)*EXP(-28200/(R*TK))*ACT("H+")^1.68 else J=(10^1.88)*EXP(-48100/(R*TK))*ACT("H+")^0.8*TOT("Fe(3)")^0.42
+30 if (parm(1)>0) then SA0=parm(1) else SA0=1
+40 if (M0<=0) then SA=SA0 else SA=SA0* (M/M0)^0.67
+70 SR_mineral=SR("Chalcopyrite(alpha)")
+80 if (M<0) then goto 150
+90 if (M=0 and SR_mineral<1) then goto 150
+100 rate=J*SA*(1-SR_mineral)*parm(2)
+120 moles=rate*Time
+150 Save moles
+-end
+
+Dolomite
+-start
+  1   REM *** DOLOMITE CaMg(CO3)2 — Palandri & Kharaka 2004 ***
+  2   REM parm(1) = surface area (m2/kgw)
+  3   REM parm(2) = correction factor
+  10  REM --- Acid mechanism parameters ---
+  11  a1 = 6.46E-4
+  12  E1 = 36100
+  13  n1 = 0.500
+  20  REM --- Neutral mechanism parameters ---
+  21  a2 = 2.95E-8
+  22  E2 = 52200
+  30  REM --- Carbonate (CO2) mechanism parameters ---
+  31  a3 = 7.76E-6
+  32  E3 = 34800
+  33  n3 = 0.500
+  40  REM --- Saturation check and guard conditions ---
+  50  SR_mineral = SR("Dolomite")
+  60  IF M < 0 THEN GOTO 210
+  70  IF M = 0 AND SR_mineral < 1 THEN GOTO 210
+  80  REM --- Precipitation inhibition below 50 degC ---
+  90  REM     Well-documented kinetic inhibition of dolomite nucleation
+  100 precip_factor = 1.0
+  110 IF TC < 50 THEN precip_factor = 0.001
+  120 REM --- Surface area: shrinking particle model ---
+  130 SA = PARM(1)
+  140 IF M0 > 0 THEN SA = PARM(1)*(M/M0)^0.67
+  150 IF SA <= 0 THEN SA = 1
+  160 REM --- Gas constant ---
+  170 R = 8.31451
+  180 REM --- Three mechanism rate expressions ---
+  190 REM     Acid: H+ catalysed dissolution
+  191 Rate1 = a1*EXP(-E1/R/TK)*ACT("H+")^n1
+  192 REM     Neutral: water as reactant (no activity term)
+  193 Rate2 = a2*EXP(-E2/R/TK)
+  194 REM     Carbonate: CO2(aq) catalysed, important at high pH
+  195 Rate3 = a3*EXP(-E3/R/TK)*ACT("CO2")^n3
+  200 REM --- Total rate with TST affinity term ---
+  201 REM     Apply precipitation inhibition when SR > 1 (affinity < 0)
+  202 affinity = 1 - SR_mineral
+  203 IF affinity < 0 THEN affinity = affinity*precip_factor
+  204 Rate = (Rate1 + Rate2 + Rate3)*affinity*SA*PARM(2)
+  205 moles = Rate*TIME
+#  206 IF M + moles < 0 THEN moles = -M
+  210 SAVE moles
+-end
+
+################
+# Galena (Acero et al., 2007)
+################
+Galena
+# experimental condition range T=25-70C, pH=1-3
+-start
+1 rem unit should be mol, kgw-1 and second-1
+2 rem parm(1) is surface area in the unit of m2/kgw
+3 rem calculation of surface area can be found in the note
+4 rem M is current moles of minerals
+5 rem M0 is the initial moles of minerals
+6 rem parm(2) is a correction factor
+40 SR_mineral=SR("Galena")
+41 if (M<0) then goto 200
+42 if (M=0 and SR_mineral<1) then goto 200
+43 if (M0<=0) then SA=PARM(1) else SA=PARM(1)*(M/M0)^0.67
+50 if (SA<=0) then SA=1
+60 R=8.31451
+70 J=10^-5.7*exp(-23000/R/TK)*ACT("H+")^0.43
+90 Rate=J*(1-Sr_mineral)*SA*parm(2)
+100 moles=Rate*Time
+200 save moles
+-end
+
+################
+# Illite (Stephan J Koehler et al., 2003)
+################
+Illite(Mg)
+# experimental condition range T=25-70C, pH=1-3
+-start
+1 rem unit should be mol, kgw-1 and second-1
+2 rem parm(1) is surface area in the unit of m2/kgw
+3 rem calculation of surface area can be found in the note
+4 rem M is current moles of minerals
+5 rem M0 is the initial moles of minerals
+6 rem parm(2) is a correction factor
+10 R=8.31451
+11 Rate1=2.2E4*exp(-46000/(R*TK))*ACT("H+")^0.6
+12 Rate2=2.5E-13*exp(-14000/(R*TK))
+13 Rate3=0.27*exp(-67000/(R*TK))*ACT("OH-")^0.6
+20 SR_mineral=SR("Illite(Mg)")
+41 if (M<0) then goto 200
+42 if (M=0 and SR_mineral<1) then goto 200
+43 if (M0<=0) then SA=PARM(1) else SA=PARM(1)*(M/M0)^0.67
+50 if (SA<=0) then SA=1
+90 Rate=Rate2*(1-SR_mineral)*SA*parm(2) 
+100 moles=Rate*Time
+200 save moles
+-end
+
+Kaolinite
+-start
+  1   REM *** KAOLINITE Al2Si2O5(OH)4 — Palandri & Kharaka 2004 ***
+  2   REM parm(1) = surface area (m2/kgw)
+  3   REM parm(2) = correction factor
+  10  REM --- Acid mechanism parameters ---
+  11  a1 = 4.898E-12
+  12  E1 = 65900
+  13  n1 = 0.777
+  20  REM --- Neutral mechanism parameters ---
+  21  a2 = 6.607E-14
+  22  E2 = 22200
+  30  REM --- Alkaline mechanism parameters ---
+  31  a3 = 8.128E-18
+  32  E3 = 17900
+  33  n3 = -0.472
+  40  REM --- Saturation check and guard conditions ---
+  50  SR_mineral = SR("Kaolinite")
+  60  IF M < 0 THEN GOTO 200
+  70  IF M = 0 AND SR_mineral < 1 THEN GOTO 200
+  80  REM --- Surface area: shrinking particle model ---
+  90  REM     Kaolinite has high surface area (platy morphology)
+  100 SA = PARM(1)
+  110 IF M0 > 0 THEN SA = PARM(1)*(M/M0)^0.67
+  120 IF SA <= 0 THEN SA = 1
+  130 REM --- Gas constant ---
+  140 R = 8.31451
+  150 REM --- OH- activity ---
+  160 a_OH = ACT("OH-")
+  170 IF a_OH <= 0 THEN a_OH = 1E-30
+  180 REM --- Three mechanism rate expressions ---
+  181 Rate1 = a1*EXP(-E1/R/TK)*ACT("H+")^n1
+  182 Rate2 = a2*EXP(-E2/R/TK)
+  183 Rate3 = a3*EXP(-E3/R/TK)*ACT("OH-")^n3
+  190 REM --- Total rate with TST affinity term ---
+  191 Rate = (Rate2)*(1 - SR_mineral)*SA*PARM(2)
+  195 moles = Rate*TIME
+  200 SAVE moles
+-end
+
+################
+#Magnesite(Natur) : Palandri & Kharaka. et al 2004
+################
+Magnesite(Natur)
+-start
+1 rem unit should be mol,kgw-1 and second-1
+2 rem parm(1) is surface area in the unit of m2/kgw
+3 rem calculation of surface area can be found in the note
+4 rem M is current moles of minerals. M0 is the initial moles of minerals
+5 rem parm(2) is a correction factor
+11 rem acid solution parameters
+12 a1 = 4.17E-7
+13 E1 = 14400
+14 n1 = 1.0
+20 rem neutral solution parameters
+21 a2 = 4.57E-10
+22 E2 = 23500
+30 rem base solution parameters
+31 a3 = 6.03E-6
+32 E3 = 62800
+33 n3 = -1.0
+36 rem rate=0 if no minerals and undersaturated
+40 SR_mineral=SR("Magnesite(Natur)")
+41 if (M<0) then goto 200
+42 if (M=0 and SR_mineral<1) then goto 200
+43 if (M0<=0) then SA=PARM(1) else SA=PARM(1)*(M/M0)^0.67
+50 if (SA<=0) then SA=1
+60 R=8.31451
+75 Rate1=a1*EXP(-E1/R/TK)*ACT("H+")^n1*ACT("Fe+3")^n1 #acid rate expression
+77 Rate2=a2*EXP(-E2/R/TK) #neutral rate expression
+80 Rate3=a3*EXP(-E3/R/TK)*ACT("P(CO2)")^n3 #basic rate expression
+90 Rate=(Rate2)*(1-Sr_mineral)*SA*parm(2)
+100 moles= rate*Time
+200 save moles
+-end
+
+################
+#Muscovite(ordered) : Palandri & Kharaka. et al 2004
+################
+Muscovite(ordered)
+-start
+1 rem unit should be mol,kgw-1 and second-1
+2 rem parm(1) is surface area in the unit of m2/kgw
+3 rem calculation of surface area can be found in the note
+4 rem M is current moles of minerals. M0 is the initial moles of minerals
+5 rem parm(2) is a correction factor
+11 rem acid solution parameters
+12 a1 = 1.41E-12
+13 E1 = 22000
+14 n1 = 0.37
+20 rem neutral solution parameters
+21 a2 = 2.82E-14
+22 E2 = 22000
+30 rem base solution parameters
+31 a3 = 2.82E-15
+32 E3 = 22000
+33 n3 = -0.22
+36 rem rate=0 if no minerals and undersaturated
+40 SR_mineral=SR("Muscovite(ordered)")
+41 if (M<0) then goto 200
+42 if (M=0 and SR_mineral<1) then goto 200
+43 if (M0<=0) then SA=PARM(1) else SA=PARM(1)*(M/M0)^0.67
+50 if (SA<=0) then SA=1
+60 R=8.31451
+75 Rate1=a1*EXP(-E1/R/TK)*ACT("H+")^n1*ACT("Fe+3")^n1 #acid rate expression
+77 Rate2=a2*EXP(-E2/R/TK) #neutral rate expression
+80 Rate3=a3*EXP(-E3/R/TK)*ACT("P(CO2)")^n3 #basic rate expression
+90 Rate=(Rate2)*(1-Sr_mineral)*SA*parm(2)
+100 moles= rate*Time
+200 save moles
+-end
+
+##############
+#pyrite
+############
+Pyrite
+# from Palandri and Kharaka 2004
+# experimental condition range T=20-40C, pH=1-4
+-start
+1 rem unit should be mol,kgw-1 and second-1
+2 rem parm(1) is surface area in the unit of m2/kgw
+3 rem calculation of surface area can be found in the note
+4 rem M is current moles of minerals. M0 is the initial moles of minerals
+5 rem parm(2) is a correction factor
+10 rem acid solution parameters
+11 a1=2.82E+02
+12 E1=56900
+13 n1=-0.5
+14 n3=0.5
+30 rem neutral solution parameters
+31 a2=2.64E+05
+32 E2=56900
+33 n2=0.500
+36 rem rate=0 if no minerals and undersaturated
+40 SR_mineral=SR("Pyrite")
+41 if (M<0) then goto 200
+42 if (M=0 and SR_mineral<1) then goto 200
+43 if (M0<=0) then SA=PARM(1) else SA=PARM(1)*(M/M0)^0.67
+50 if (SA<=0) then SA=1
+60 R=8.31451
+75 Rate1=a1*EXP(-E1/R/TK)*ACT("H+")^n1*ACT("Fe+3")^n3 #acid rate expression
+80 Rate2=a2*EXP(-E2/R/TK)*ACT("O2")^n2 #neutral rate expression
+90 Rate=(Rate1+Rate2)*(1-Sr_mineral)*SA*parm(2)
+100 moles= rate*Time
+200 save moles
+-end
+
+Quartz(alpha)
+-start
+  1   REM *** QUARTZ SiO2 — Palandri & Kharaka 2004 ***
+  2   REM parm(1) = surface area (m2/kgw)
+  3   REM parm(2) = correction factor (set to 1 for no correction)
+  4   REM M  = current moles of mineral
+  5   REM M0 = initial moles of mineral (reference for surface area)
+  10  REM --- Neutral mechanism parameters ---
+  11  a1 = 1.023E-14
+  12  E1 = 87700
+  20  REM --- Saturation check and guard conditions ---
+  30  SR_mineral = SR("Quartz(alpha)")
+  40  IF M < 0 THEN GOTO 200
+  50  IF M = 0 AND SR_mineral < 1 THEN GOTO 200
+  60  REM --- Surface area: shrinking particle model ---
+  70  SA = PARM(1)
+  80  IF M0 > 0 THEN SA = PARM(1)*(M/M0)^0.67
+  90  IF SA <= 0 THEN SA = 1
+  100 REM --- Gas constant ---
+  110 R = 8.31451
+  120 REM --- Neutral rate expression (Arrhenius) ---
+  130 REM     Rate_n = a_n * exp(-E_n / R/T)
+  140 Rate1 = a1*EXP(-E1/R/TK)
+  150 REM --- Total rate with TST affinity term ---
+  160 REM     (1 - SR) drives rate to zero at equilibrium
+  170 REM     Positive rate = precipitation, Negative = dissolution
+  180 Rate = Rate1*(1 - SR_mineral)*SA*PARM(2)
+  190 moles = Rate*TIME
+  200 SAVE moles
+-end
+
+
+KINETICS
+
+Albite(low)
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Calcite
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Chalcopyrite(alpha)
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Dolomite
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Galena
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Illite(Mg)
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Kaolinite
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Magnesite(Natur)
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Muscovite(ordered)
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Pyrite
+-M 0.0
+-M0 0.0
+-parms 1.0 1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+Quartz(alpha)
+-M 0.0
+-M0 0.0
+-parms 1.0   1.0
+-tol 1e-8
+-steps 1 min 
+-step_divide 10
+-runge_kutta 3
+
+
+USE SOLUTION 2
+USE GAS_PHASE 2
+	-fixed_volume
+	-volume 1.0
+	
+REACTION_TEMPERATURE 1
+	45 20 in 10 steps     
+
+REACTION_PRESSURE 1
+	48.4 1 in 10 steps
+
+SELECTED_OUTPUT 1
+	-file Kinetics_Scheibenhard_561_Delta_Moles_after_Dolomite_Rate_Change.csv
+	-reset false
+	-step
+	-temperature
+	-pH
+	-pe
+	-alkalinity
+	-ionic_strength
+	-totals Na Mg Ca Cl S(6) Li K Sr N(5) Fe Mn F Br Si B Ag Al As Ba Be Cd Co Cr Cs Cu Ni Pb Th U Zn
+#	-molalities CO2 HCO3- CO3-2 H2S HS- SO4-2 Fe+2 Fe+3
+	-saturation_indices Anhydrite Aragonite Albite(low) Barite Calcite Chalcedony Chalcopyrite(alpha) Dolomite Galena Gypsum Halite Hematite Illite(Al) Illite(FeII) Illite(FeIII) Illite(Mg) Kaolinite Magnesite(Natur) Magnetite Muscovite(ordered) Pyrite Quartz(alpha) Quartz(beta) Siderite Stilbite
+	-kinetic_reactants Albite(low) Calcite Chalcopyrite(alpha) Dolomite Galena Illite(Mg) Kaolinite Magnesite(Natur) Muscovite(ordered) Pyrite Quartz(alpha)  
+	-gases CO2(g) CH4(g) N2(g) H2(g)
+
+END
